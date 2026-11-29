@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TEXT, LANGUAGES } from './i18n.js'
 import { load, save, distance } from './lib/storage.js'
+import { useUserLocation } from './lib/useUserLocation.js'
 import MapView from './components/MapView.jsx'
 import SearchBar from './components/SearchBar.jsx'
 import Sheet from './components/Sheet.jsx'
@@ -27,8 +28,8 @@ export default function App() {
   const [error, setError] = useState(false)
   const [favourites, setFavourites] = useState(() => load('favourites', []))
   const [query, setQuery] = useState('')
-  const [position, setPosition] = useState(null) // { lat, lon } once the user shares location
-  const [locating, setLocating] = useState(null) // null | 'loading' | 'error'
+  const { position, status: locationStatus, start: startLocation } = useUserLocation()
+  const [locateRequest, setLocateRequest] = useState(0) // +1 each time "my location" is tapped
   const [sheetSize, setSheetSize] = useState('peek') // 'peek' | 'full'
   const [stopId, setStopId] = useState(readStopId)
   const t = TEXT[lang]
@@ -89,18 +90,12 @@ export default function App() {
     setSheetSize('full')
   }
 
+  // "My location": start following the user (if not already), centre the map on
+  // them, and show the nearby stops list.
   function locate() {
-    if (!navigator.geolocation) return setLocating('error')
-    setLocating('loading')
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setPosition({ lat: coords.latitude, lon: coords.longitude })
-        setLocating(null)
-        if (stopId) window.location.hash = '#/'
-      },
-      () => setLocating('error'),
-      { enableHighAccuracy: true, timeout: 10000 },
-    )
+    startLocation()
+    setLocateRequest((n) => n + 1)
+    if (stopId) window.location.hash = '#/'
   }
 
   function changeLanguage(code) {
@@ -116,7 +111,7 @@ export default function App() {
 
   const locateButton = (
     <button
-      className={`fab ${locating === 'loading' ? 'busy' : ''}`}
+      className={`fab ${locationStatus === 'loading' ? 'busy' : ''} ${position ? 'tracking' : ''}`}
       onClick={locate}
       aria-label={t.findNearby}
       title={t.findNearby}
@@ -128,7 +123,13 @@ export default function App() {
   return (
     <div className="app">
       {data && (
-        <MapView stops={data.stops} selectedId={stopId} position={position} onSelectStop={openStop} />
+        <MapView
+          stops={data.stops}
+          selectedId={stopId}
+          position={position}
+          locateRequest={locateRequest}
+          onSelectStop={openStop}
+        />
       )}
 
       <SearchBar
@@ -163,7 +164,7 @@ export default function App() {
             query={query}
             favourites={favourites}
             nearby={nearby}
-            locating={locating}
+            locationStatus={locationStatus}
             onLocate={locate}
           />
         )}

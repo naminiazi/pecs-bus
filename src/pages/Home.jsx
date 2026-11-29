@@ -3,7 +3,7 @@ import { normalize } from '../lib/departures.js'
 import StopRow from '../components/StopRow.jsx'
 import { LocateIcon } from '../components/Icons.jsx'
 
-export default function Home({ data, t, query, favourites, nearby, locating, onLocate }) {
+export default function Home({ data, t, query, favourites, nearby, locationStatus, onLocate }) {
   // Precompute an accent-free search key for every stop once.
   // useMemo means this only reruns if the stop list changes.
   const searchable = useMemo(
@@ -50,12 +50,13 @@ export default function Home({ data, t, query, favourites, nearby, locating, onL
             ))}
           </ul>
         ) : (
-          <button className="chip" onClick={onLocate} disabled={locating === 'loading'}>
+          <button className="chip" onClick={onLocate} disabled={locationStatus === 'loading'}>
             <LocateIcon />
-            {locating === 'loading' ? t.locating : t.findNearby}
+            {locationStatus === 'loading' ? t.locating : t.findNearby}
           </button>
         )}
-        {locating === 'error' && <p className="notice">{t.locationError}</p>}
+        {locationStatus === 'denied' && <p className="notice">{t.locationDenied}</p>}
+        {locationStatus === 'unavailable' && <p className="notice">{t.locationError}</p>}
       </section>
 
       <p className="footnote">

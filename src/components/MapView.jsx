@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { MapContainer, TileLayer, CircleMarker, ZoomControl, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, Circle, CircleMarker, ZoomControl, useMap } from 'react-leaflet'
 
 const PECS_CENTRE = [46.0727, 18.2323]
 
@@ -29,20 +29,38 @@ function usePrefersDark() {
 
 // Moves the map to a point. The point is shifted so it is not hidden
 // behind the bottom sheet (phone) or the side panel (desktop).
-function FlyTo({ point, zoom }) {
+function flyWithOffset(map, point, zoom) {
+  const z = Math.max(map.getZoom(), zoom)
+  const desktop = window.innerWidth >= 768
+  const offset = desktop ? [-210, 0] : [0, window.innerHeight * 0.18]
+  const centre = map.unproject(map.project([point.lat, point.lon], z).add(offset), z)
+  map.flyTo(centre, z, { duration: 0.6 })
+}
+
+// Fly to the selected stop whenever it changes.
+function FlyToStop({ stop }) {
   const map = useMap()
   useEffect(() => {
-    if (!point) return
-    const z = Math.max(map.getZoom(), zoom)
-    const desktop = window.innerWidth >= 768
-    const offset = desktop ? [-210, 0] : [0, window.innerHeight * 0.18]
-    const centre = map.unproject(map.project([point.lat, point.lon], z).add(offset), z)
-    map.flyTo(centre, z, { duration: 0.6 })
-  }, [point, zoom, map])
+    if (stop) flyWithOffset(map, stop, 17)
+  }, [stop, map])
   return null
 }
 
-export default function MapView({ stops, selectedId, position, onSelectStop }) {
+// Fly to the user only when they tap "my location" (request goes up by one),
+// not every time their position updates; otherwise the map would keep
+// jumping while they try to look around.
+function FlyToUser({ position, request }) {
+  const map = useMap()
+  const handled = useRef(0)
+  useEffect(() => {
+    if (!position || request === handled.current) return
+    handled.current = request
+    flyWithOffset(map, position, 16)
+  }, [position, request, map])
+  return null
+}
+
+export default function MapView({ stops, selectedId, position, locateRequest, onSelectStop }) {
   const dark = usePrefersDark()
   const selected = stops.find((s) => s.id === selectedId)
 
@@ -83,12 +101,15 @@ export default function MapView({ stops, selectedId, position, onSelectStop }) {
 
       {position && (
         <>
-          <CircleMarker
-            center={[position.lat, position.lon]}
-            radius={22}
-            pathOptions={{ stroke: false, fillColor: '#1a73e8', fillOpacity: 0.15 }}
-            interactive={false}
-          />
+          {/* Accuracy circle: a real radius in metres, so it shrinks as GPS improves */}
+          {position.accuracy < 1500 && (
+            <Circle
+              center={[position.lat, position.lon]}
+              radius={position.accuracy}
+              pathOptions={{ color: '#1a73e8', weight: 1, opacity: 0.4, fillColor: '#1a73e8', fillOpacity: 0.12 }}
+              interactive={false}
+            />
+          )}
           <CircleMarker
             center={[position.lat, position.lon]}
             radius={8}
@@ -98,8 +119,8 @@ export default function MapView({ stops, selectedId, position, onSelectStop }) {
         </>
       )}
 
-      <FlyTo point={selected} zoom={17} />
-      <FlyTo point={position} zoom={16} />
+      <FlyToStop stop={selected} />
+      <FlyToUser position={position} request={locateRequest} />
     </MapContainer>
   )
 }
