@@ -267,13 +267,22 @@ section:first-child h2 { margin-top: 4px; }
 .round-button.active { color: #f9ab00; }
 .round-button svg { width: 20px; height: 20px; }
 
-.departures li {
+.departure {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
+.departure:hover { background: var(--surface-2); }
+.departure.selected { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
 .headsign { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .when {
   display: flex;

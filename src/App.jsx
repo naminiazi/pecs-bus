@@ -32,6 +32,7 @@ export default function App() {
   const [locateRequest, setLocateRequest] = useState(0) // +1 each time "my location" is tapped
   const [sheetSize, setSheetSize] = useState('peek') // 'peek' | 'full'
   const [stopId, setStopId] = useState(readStopId)
+  const [selectedLine, setSelectedLine] = useState(null) // { shapeId, routeId } drawn on the map
   const t = TEXT[lang]
 
   // The URL hash ("#/stop/12602") decides which stop is open, so the browser's
@@ -39,6 +40,7 @@ export default function App() {
   useEffect(() => {
     const onHashChange = () => {
       setStopId(readStopId())
+      setSelectedLine(null) // a line belongs to the stop it was picked at
       setSheetSize('peek') // show the map and the top of the stop card
     }
     window.addEventListener('hashchange', onHashChange)
@@ -129,6 +131,8 @@ export default function App() {
           position={position}
           locateRequest={locateRequest}
           onSelectStop={openStop}
+          line={selectedLine && { ...selectedLine, route: data.routes[selectedLine.routeId] }}
+          dataUrl={DATA}
         />
       )}
 
@@ -155,6 +159,11 @@ export default function App() {
             t={t}
             isFavourite={favourites.includes(stop.id)}
             onToggleFavourite={() => toggleFavourite(stop.id)}
+            selectedLine={selectedLine}
+            onSelectLine={(line) => {
+              setSelectedLine(line)
+              if (line) setSheetSize('peek') // lower the sheet so the line is visible
+            }}
           />
         )}
         {data && !stop && (

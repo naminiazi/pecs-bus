@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { MapContainer, TileLayer, Circle, CircleMarker, ZoomControl, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, Circle, CircleMarker, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import RouteLine from './RouteLine.jsx'
 
 const PECS_CENTRE = [46.0727, 18.2323]
 
@@ -37,6 +38,27 @@ function flyWithOffset(map, point, zoom) {
   map.flyTo(centre, z, { duration: 0.6 })
 }
 
+// All stops as small dots, but only when zoomed in enough. Zoomed out, 500+ dots
+// would hide the streets and any bus line being shown (map apps do the same).
+const MIN_STOP_ZOOM = 14
+
+function StopDots({ stops, style, onSelectStop }) {
+  const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
+
+  if (zoom < MIN_STOP_ZOOM) return null
+  return stops.map((s) => (
+    <CircleMarker
+      key={s.id}
+      center={[s.lat, s.lon]}
+      radius={zoom >= 16 ? 6 : 4}
+      pathOptions={style}
+      eventHandlers={{ click: () => onSelectStop(s.id) }}
+    />
+  ))
+}
+
 // Fly to the selected stop whenever it changes.
 function FlyToStop({ stop }) {
   const map = useMap()
@@ -60,7 +82,7 @@ function FlyToUser({ position, request }) {
   return null
 }
 
-export default function MapView({ stops, selectedId, position, locateRequest, onSelectStop }) {
+export default function MapView({ stops, selectedId, position, locateRequest, onSelectStop, line, dataUrl }) {
   const dark = usePrefersDark()
   const selected = stops.find((s) => s.id === selectedId)
 
@@ -81,15 +103,10 @@ export default function MapView({ stops, selectedId, position, locateRequest, on
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={19} />
       <ZoomControl position="bottomright" />
 
-      {stops.map((s) => (
-        <CircleMarker
-          key={s.id}
-          center={[s.lat, s.lon]}
-          radius={5}
-          pathOptions={stopStyle}
-          eventHandlers={{ click: () => onSelectStop(s.id) }}
-        />
-      ))}
+      {/* The selected bus line (loads its shape file, then draws it) */}
+      {line && <RouteLine line={line} dataUrl={dataUrl} />}
+
+      <StopDots stops={stops} style={stopStyle} onSelectStop={onSelectStop} />
 
       {selected && (
         <CircleMarker

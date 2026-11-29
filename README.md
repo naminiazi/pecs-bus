@@ -15,7 +15,7 @@ Biokom GTFS zip ──► data-pipeline/build_data.py ──► public/data/*.js
 ```
 
 1. **Data.** Tüke Busz / Biokom publish the official timetable in [GTFS](https://gtfs.org/), the standard format Google Maps uses: a zip of CSV tables (stops, trips, stop times, calendar).
-2. **Pipeline (Python, standard library only).** Downloads the newest file and turns ~166,000 stop times into one small JSON file per stop (about 13 KB each), so a phone loads only the stop it needs.
+2. **Pipeline (Python, standard library only).** Downloads the newest file and turns ~166,000 stop times into one small JSON file per stop (about 13 KB each) and one per route shape (about 10 KB each), so a phone loads only what it needs.
 3. **App (React + Vite).** Works out the next departures in the browser:
    - which services run today, using the weekly calendar and holiday exceptions
    - trips past midnight (GTFS times like `24:30`) from yesterday's service day
@@ -49,7 +49,7 @@ npm test       # unit tests for the departure logic
 
 - Times are **scheduled**, not live. No public real-time feed for Pécs has been found; I've asked the operator.
 - [x] Full-screen map with all stops, search bar and bottom sheet
-- [ ] Draw the bus line on the map when a departure is tapped
+- [x] Tap a departure to draw its bus line on the map
 - [ ] Installable app (PWA, works offline)
 - [ ] Full-screen departure board mode
 

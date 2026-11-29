@@ -42,6 +42,13 @@ test('nextDepartures returns only future departures of active services, sorted',
   assert.equal(result[0].minutes, 59)
 })
 
+test('nextDepartures passes the shape id through', () => {
+  const services = { M: weekdays }
+  const rows = [[9 * 3600, '2', 'Uránváros', 'M', '42']]
+  const now = { ymd: '20261130', seconds: 8 * 3600 }
+  assert.equal(nextDepartures(rows, services, now)[0].shapeId, '42')
+})
+
 test('nextDepartures includes trips after midnight from yesterday', () => {
   const services = { V: sundays }
   const rows = [[24 * 3600 + 30 * 60, '1', 'Kertváros', 'V']] // "24:30" on Sunday's service

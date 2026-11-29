@@ -10,6 +10,7 @@ Output (in public/data/):
     routes.json             every line: short name, colour
     services.json           which days each service runs (calendar + exceptions)
     departures/<stop>.json  every departure from that stop, sorted by time
+    shapes/<shape>.json     the street path of one route variant, as [lat, lon] points
 
 Only the Python standard library is used, so no pip install is needed.
 """
@@ -75,14 +76,20 @@ def build(source_name, zip_bytes):
 
     # --- departures per stop -------------------------------------------------
     # Each departure is a short list instead of a dict to keep files small:
-    # [seconds after midnight, route_id, headsign, service_id]
+    # [seconds after midnight, route_id, headsign, service_id, shape_id]
     departures = defaultdict(list)
     lines_at_stop = defaultdict(set)
     for row in read_table(gtfs, "stop_times.txt"):
         trip = trips[row["trip_id"]]
         headsign = row["stop_headsign"] or trip["trip_headsign"]
         departures[row["stop_id"]].append(
-            [time_to_seconds(row["departure_time"]), trip["route_id"], headsign, trip["service_id"]]
+            [
+                time_to_seconds(row["departure_time"]),
+                trip["route_id"],
+                headsign,
+                trip["service_id"],
+                trip["shape_id"],
+            ]
         )
         lines_at_stop[row["stop_id"]].add(trip["route_id"])
 
@@ -128,6 +135,27 @@ def build(source_name, zip_bytes):
     }
     write_json(OUT_DIR / "routes.json", routes_out)
 
+    # --- shapes (the street path each trip follows) --------------------------
+    # shapes.txt has one row per point. Group the points by shape, sort them
+    # into drawing order, and write one small file per shape: [[lat, lon], ...]
+    points_by_shape = defaultdict(list)
+    for p in read_table(gtfs, "shapes.txt"):
+        points_by_shape[p["shape_id"]].append(
+            (
+                int(p["shape_pt_sequence"]),  # int! as text, "10" would sort before "2"
+                round(float(p["shape_pt_lat"]), 5),  # 5 decimals is about 1 metre
+                round(float(p["shape_pt_lon"]), 5),
+            )
+        )
+
+    shapes_dir = OUT_DIR / "shapes"
+    if shapes_dir.exists():
+        for old in shapes_dir.glob("*.json"):
+            old.unlink()
+    for shape_id, points in points_by_shape.items():
+        points.sort()  # tuples sort by their first item: the sequence number
+        write_json(shapes_dir / f"{shape_id}.json", [[lat, lon] for _, lat, lon in points])
+
     # --- services (which days each service runs) ----------------------------
     weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     services = {
@@ -153,7 +181,7 @@ def build(source_name, zip_bytes):
     valid_to = max(s["end"] for s in services.values() if s["end"])
     write_json(OUT_DIR / "meta.json", {"source": source_name, "validFrom": valid_from, "validTo": valid_to})
 
-    print(f"Wrote {len(stops_out)} stops, {len(routes_out)} routes, "
+    print(f"Wrote {len(stops_out)} stops, {len(routes_out)} routes, {len(points_by_shape)} shapes, "
           f"{sum(len(v) for v in departures.values())} departures. Valid {valid_from}-{valid_to}.")
 
 

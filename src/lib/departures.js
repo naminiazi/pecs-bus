@@ -53,21 +53,21 @@ export function runsOn(service, ymd) {
   return service.days[mondayFirst] === 1
 }
 
-// rows: [[seconds, routeId, headsign, serviceId], ...] from departures/<stop>.json
-// Returns the next `limit` departures: { time, routeId, headsign, minutes }
+// rows: [[seconds, routeId, headsign, serviceId, shapeId], ...] from departures/<stop>.json
+// Returns the next `limit` departures: { time, routeId, headsign, shapeId, minutes }
 export function nextDepartures(rows, services, now = pecsNow(), limit = 12) {
   const yesterday = addDays(now.ymd, -1)
   const result = []
 
-  for (const [seconds, routeId, headsign, serviceId] of rows) {
+  for (const [seconds, routeId, headsign, serviceId, shapeId] of rows) {
     const service = services[serviceId]
     // Today's service day
     if (seconds >= now.seconds && runsOn(service, now.ymd)) {
-      result.push({ seconds, routeId, headsign })
+      result.push({ seconds, routeId, headsign, shapeId })
     }
     // Yesterday's service day, trips running past midnight
     if (seconds >= DAY && seconds - DAY >= now.seconds && runsOn(service, yesterday)) {
-      result.push({ seconds: seconds - DAY, routeId, headsign })
+      result.push({ seconds: seconds - DAY, routeId, headsign, shapeId })
     }
   }
 
