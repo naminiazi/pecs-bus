@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { nextDepartures } from '../lib/departures.js'
 import { RouteBadge } from '../components/StopRow.jsx'
+import { uniqueLines } from '../lib/lines.js'
+import { StarIcon } from '../components/Icons.jsx'
 
 export default function Stop({ stop, data, dataUrl, t, isFavourite, onToggleFavourite }) {
   const [rows, setRows] = useState(null) // all departures for this stop, from its JSON file
@@ -29,16 +31,25 @@ export default function Stop({ stop, data, dataUrl, t, isFavourite, onToggleFavo
   const upcoming = rows ? nextDepartures(rows, data.services) : []
 
   return (
-    <>
-      <a href="#/" className="back">← {t.back}</a>
-      <div className="stop-header">
+    <article className="stop">
+      <header className="stop-header">
         <div>
           <h1>{stop.name}</h1>
-          {stop.desc && <p className="stop-desc">{stop.desc}</p>}
+          {stop.desc && <p className="subtle">{stop.desc}</p>}
         </div>
-        <button className="button small" onClick={onToggleFavourite} aria-pressed={isFavourite}>
-          {isFavourite ? '★ ' + t.removeFavourite : '☆ ' + t.addFavourite}
+        <button
+          className={`round-button ${isFavourite ? 'active' : ''}`}
+          onClick={onToggleFavourite}
+          aria-pressed={isFavourite}
+          aria-label={isFavourite ? t.removeFavourite : t.addFavourite}
+          title={isFavourite ? t.removeFavourite : t.addFavourite}
+        >
+          <StarIcon filled={isFavourite} />
         </button>
+      </header>
+
+      <div className="badges">
+        {uniqueLines(stop.routes, data.routes).map((id) => <RouteBadge key={id} route={data.routes[id]} />)}
       </div>
 
       <h2>{t.departures}</h2>
@@ -51,7 +62,7 @@ export default function Stop({ stop, data, dataUrl, t, isFavourite, onToggleFavo
             <li key={i}>
               <RouteBadge route={data.routes[d.routeId]} />
               <span className="headsign">{d.headsign}</span>
-              <span className="when">
+              <span className={`when ${d.minutes <= 5 ? 'soon' : ''}`}>
                 <strong>{d.minutes <= 0 ? t.now : `${d.minutes} ${t.min}`}</strong>
                 <span>{d.time}</span>
               </span>
@@ -59,7 +70,7 @@ export default function Stop({ stop, data, dataUrl, t, isFavourite, onToggleFavo
           ))}
         </ul>
       )}
-      <p className="hint">{t.scheduled}</p>
-    </>
+      <p className="footnote">{t.scheduled}</p>
+    </article>
   )
 }

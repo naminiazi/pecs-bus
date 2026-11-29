@@ -1,22 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TEXT, LANGUAGES } from './i18n.js'
-import { load, save } from './lib/storage.js'
+import { load, save, distance } from './lib/storage.js'
+import MapView from './components/MapView.jsx'
+import SearchBar from './components/SearchBar.jsx'
+import Sheet from './components/Sheet.jsx'
+import { LocateIcon } from './components/Icons.jsx'
 import Home from './pages/Home.jsx'
 import Stop from './pages/Stop.jsx'
 
 // Files in public/ are served from the site's base path (e.g. /pecs-bus/ on GitHub Pages).
 const DATA = import.meta.env.BASE_URL + 'data/'
 
-// Simple routing with the URL hash: "#/stop/12602" opens that stop.
-// A hash works on GitHub Pages without any server setup, and the back button works.
-function useHashRoute() {
-  const [hash, setHash] = useState(window.location.hash)
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', onChange)
-    return () => window.removeEventListener('hashchange', onChange)
-  }, [])
-  const match = hash.match(/^#\/stop\/(.+)$/)
+function readStopId() {
+  const match = window.location.hash.match(/^#\/stop\/(.+)$/)
   return match ? decodeURIComponent(match[1]) : null
 }
 
@@ -30,8 +26,23 @@ export default function App() {
   const [data, setData] = useState(null) // { stops, routes, services, meta }
   const [error, setError] = useState(false)
   const [favourites, setFavourites] = useState(() => load('favourites', []))
-  const stopId = useHashRoute()
+  const [query, setQuery] = useState('')
+  const [position, setPosition] = useState(null) // { lat, lon } once the user shares location
+  const [locating, setLocating] = useState(null) // null | 'loading' | 'error'
+  const [sheetSize, setSheetSize] = useState('peek') // 'peek' | 'full'
+  const [stopId, setStopId] = useState(readStopId)
   const t = TEXT[lang]
+
+  // The URL hash ("#/stop/12602") decides which stop is open, so the browser's
+  // back button and shared links work.
+  useEffect(() => {
+    const onHashChange = () => {
+      setStopId(readStopId())
+      setSheetSize('peek') // show the map and the top of the stop card
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   // Load the shared data files once, when the app starts.
   useEffect(() => {
@@ -52,6 +63,46 @@ export default function App() {
     document.title = t.title
   }, [lang, t.title])
 
+  const nearby = useMemo(() => {
+    if (!position || !data) return null
+    return data.stops
+      .map((s) => ({ ...s, metres: distance(position.lat, position.lon, s.lat, s.lon) }))
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, 8)
+  }, [position, data])
+
+  const stop = data && stopId ? data.stops.find((s) => s.id === stopId) : null
+
+  function openStop(id) {
+    setQuery('')
+    window.location.hash = `#/stop/${encodeURIComponent(id)}`
+  }
+
+  function goHome() {
+    setQuery('')
+    if (stopId) window.location.hash = '#/'
+  }
+
+  function onSearchChange(value) {
+    if (stopId) window.location.hash = '#/'
+    setQuery(value)
+    setSheetSize('full')
+  }
+
+  function locate() {
+    if (!navigator.geolocation) return setLocating('error')
+    setLocating('loading')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setPosition({ lat: coords.latitude, lon: coords.longitude })
+        setLocating(null)
+        if (stopId) window.location.hash = '#/'
+      },
+      () => setLocating('error'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+
   function changeLanguage(code) {
     setLang(code)
     save('lang', code)
@@ -63,20 +114,35 @@ export default function App() {
     save('favourites', next)
   }
 
-  const stop = data && stopId ? data.stops.find((s) => s.id === stopId) : null
+  const locateButton = (
+    <button
+      className={`fab ${locating === 'loading' ? 'busy' : ''}`}
+      onClick={locate}
+      aria-label={t.findNearby}
+      title={t.findNearby}
+    >
+      <LocateIcon />
+    </button>
+  )
 
   return (
     <div className="app">
-      <header className="topbar">
-        <a href="#/" className="brand">🚌 {t.title}</a>
-        <select value={lang} onChange={(e) => changeLanguage(e.target.value)} aria-label="Language">
-          {Object.entries(LANGUAGES).map(([code, name]) => (
-            <option key={code} value={code}>{name}</option>
-          ))}
-        </select>
-      </header>
+      {data && (
+        <MapView stops={data.stops} selectedId={stopId} position={position} onSelectStop={openStop} />
+      )}
 
-      <main>
+      <SearchBar
+        value={stop && !query ? stop.name : query}
+        onChange={onSearchChange}
+        onFocus={() => stop && setQuery('')}
+        showBack={Boolean(stop || query)}
+        onBack={goHome}
+        t={t}
+        lang={lang}
+        onLanguageChange={changeLanguage}
+      />
+
+      <Sheet size={sheetSize} onSizeChange={setSheetSize} label={t.title} fab={locateButton}>
         {error && <p className="notice">{t.loadError}</p>}
         {!error && !data && <p className="notice">{t.loading}</p>}
         {data && stop && (
@@ -90,18 +156,18 @@ export default function App() {
             onToggleFavourite={() => toggleFavourite(stop.id)}
           />
         )}
-        {data && !stop && <Home data={data} t={t} favourites={favourites} />}
-      </main>
-
-      {data && (
-        <footer>
-          {t.dataValid}: {formatYmd(data.meta.validFrom)} – {formatYmd(data.meta.validTo)} · {t.source}
-        </footer>
-      )}
+        {data && !stop && (
+          <Home
+            data={data}
+            t={t}
+            query={query}
+            favourites={favourites}
+            nearby={nearby}
+            locating={locating}
+            onLocate={locate}
+          />
+        )}
+      </Sheet>
     </div>
   )
-}
-
-function formatYmd(ymd) {
-  return `${ymd.slice(0, 4)}.${ymd.slice(4, 6)}.${ymd.slice(6, 8)}.`
 }

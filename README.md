@@ -22,7 +22,7 @@ Biokom GTFS zip ──► data-pipeline/build_data.py ──► public/data/*.js
    - always Pécs time (`Europe/Budapest`), whatever the phone's time zone is
 4. **Deploy.** A GitHub Actions workflow fetches the newest timetable, then lints, tests, builds and publishes, on every push and every Monday, so the data never goes stale.
 
-No backend, no database, no API keys, and it costs nothing to run.
+Map: Leaflet + OpenStreetMap tiles. No backend, no database, no API keys, and it costs nothing to run.
 
 ## Run it locally
 
@@ -48,7 +48,8 @@ npm test       # unit tests for the departure logic
 ## Limitations and roadmap
 
 - Times are **scheduled**, not live. No public real-time feed for Pécs has been found; I've asked the operator.
-- [ ] Map of stops and lines
+- [x] Full-screen map with all stops, search bar and bottom sheet
+- [ ] Draw the bus line on the map when a departure is tapped
 - [ ] Installable app (PWA, works offline)
 - [ ] Full-screen departure board mode
 
