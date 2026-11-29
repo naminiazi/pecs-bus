@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test src/",
+    "test": "node --test \"src/**/*.test.js\"",
     "data": "python data-pipeline/build_data.py"
   },
   "dependencies": {
